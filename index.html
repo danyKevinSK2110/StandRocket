@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Telegrocket</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --space:#0F1236; --panel:#1A1F52; --line:#2D3475; --text:#F2F0FF; --mute:#9AA0D6;
+  --gold:#FFC93C; --cyan:#5CE1E6; --red:#FF5C7A;
+  --display:'Unbounded','Arial Black',sans-serif; --body:'Manrope',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--space);color:var(--text);font:400 16px/1.45 var(--body)}
+body{padding:env(safe-area-inset-top) 0 calc(72px + env(safe-area-inset-bottom))}
+main{max-width:480px;margin:0 auto;padding:20px 18px}
+h1{font:700 15px/1 var(--display);color:var(--mute);letter-spacing:.02em}
+h2{font:500 20px/1.2 var(--display);margin-bottom:14px}
+.screen{display:none}.screen.on{display:block}
+
+/* Баланс */
+.hero{position:relative;text-align:center;padding:34px 0 28px}
+.orbit{position:absolute;left:50%;top:50%;width:230px;height:230px;margin:-115px 0 0 -115px;border:1.5px dashed var(--line);border-radius:50%;animation:spin 24s linear infinite}
+.orbit i{position:absolute;top:-9px;left:50%;margin-left:-9px;width:18px;height:18px;background:var(--gold);clip-path:polygon(50% 0,62% 36%,100% 38%,70% 60%,80% 100%,50% 76%,20% 100%,30% 60%,0 38%,38% 36%)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.nick{font:700 15px var(--display);color:var(--mute);position:relative}
+.bal{font:700 56px/1.1 var(--display);color:var(--gold);position:relative;margin:6px 0 2px}
+.bal-l{color:var(--mute);position:relative;font-size:14px}
+
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{width:100%;border:0;border-radius:14px;padding:15px;background:var(--gold);color:#241B00;font-weight:700;cursor:pointer}
+.btn:active{transform:scale(.98)}
+.btn[disabled]{background:var(--panel);color:var(--mute);cursor:default;transform:none}
+.btn.red{background:var(--red);color:#2A0010}
+.field{width:100%;background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:13px 14px;margin-bottom:12px;outline:0}
+.field:focus{border-color:var(--cyan)}
+textarea.field{min-height:110px;resize:none}
+label{display:block;color:var(--mute);font-size:13px;margin:0 0 6px 2px}
+
+/* Топ */
+.row{display:flex;align-items:center;gap:12px;padding:13px 14px;border-radius:12px;background:var(--panel);margin-bottom:8px}
+.row.me{border:1.5px solid var(--gold)}
+.rk{font:700 14px var(--display);width:26px;color:var(--mute)}
+.row:nth-child(-n+3) .rk{color:var(--gold)}
+.row b{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row span{font:500 14px var(--display);color:var(--gold)}
+.empty{color:var(--mute);padding:20px 0}
+.stat{background:var(--panel);border-radius:12px;padding:14px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:baseline}
+.stat b{font:700 26px var(--display);color:var(--cyan)}
+
+/* Таббар */
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#0B0E2B;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;padding:12px 0 11px;color:var(--mute);font-size:13px;font-weight:600;cursor:pointer}
+nav button.on{color:var(--gold);box-shadow:inset 0 2px 0 var(--gold)}
+#toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--cyan);color:#00262A;padding:10px 16px;border-radius:999px;font-weight:700;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+@media (prefers-reduced-motion:reduce){.orbit{animation:none}.btn:active{transform:none}}
+button:focus-visible,.field:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+  <section id="s-profile" class="screen on">
+    <div class="hero">
+      <div class="orbit"><i></i></div>
+      <div class="nick" id="nick"></div>
+      <div class="bal" id="bal">0</div>
+      <div class="bal-l">звёзд на счёте</div>
+    </div>
+    <button class="btn" id="daily">Забрать 10 звёзд</button>
+  </section>
+
+  <section id="s-msg" class="screen">
+    <h2>Написать игроку</h2>
+    <label for="to">Ник получателя</label>
+    <input class="field" id="to" autocomplete="off" autocapitalize="off">
+    <label for="text">Сообщение</label>
+    <textarea class="field" id="text" maxlength="500"></textarea>
+    <button class="btn" id="send">Отправить</button>
+  </section>
+
+  <section id="s-top" class="screen">
+    <h2>Топ игроков</h2>
+    <div id="top"></div>
+  </section>
+
+  <section id="s-admin" class="screen">
+    <h2>Админ-панель</h2>
+    <div class="stat"><span>Всего игроков</span><b id="count">0</b></div>
+    <label for="act">Действие</label>
+    <select class="field" id="act">
+      <option value="give">Начислить звёзды</option>
+      <option value="ban">Забанить</option>
+      <option value="unban">Разбанить</option>
+      <option value="broadcast">Рассылка всем</option>
+    </select>
+    <div id="f-nick"><label for="a-nick">Ник игрока</label><input class="field" id="a-nick" autocomplete="off" autocapitalize="off"></div>
+    <div id="f-amt"><label for="a-amt">Сколько звёзд (минус — списать)</label><input class="field" id="a-amt" inputmode="numeric"></div>
+    <div id="f-txt" hidden><label for="a-txt">Текст рассылки</label><textarea class="field" id="a-txt" maxlength="500"></textarea></div>
+    <button class="btn red" id="a-go">Выполнить</button>
+  </section>
+</main>
+
+<nav id="nav">
+  <button data-s="profile" class="on">Профиль</button>
+  <button data-s="msg">Написать</button>
+  <button data-s="top">Топ</button>
+  <button data-s="admin" id="tab-admin" hidden>Админ</button>
+</nav>
+<div id="toast"></div>
+
+<script>
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor('#0F1236'); tg.setBackgroundColor('#0F1236'); }
+
+// Данные приходят от бота через адрес (только для показа; действия бот проверяет сам)
+const q = new URLSearchParams(location.search);
+const me = {
+  nick: q.get('n') || 'гость',
+  stars: parseInt(q.get('s'), 10) || 0,
+  admin: q.get('a') === '1',
+  daily: q.get('d') === '1',
+  users: parseInt(q.get('c'), 10) || 0,
+};
+const top = (q.get('t') || '').split(',').filter(Boolean).map(x => {
+  const i = x.lastIndexOf(':');
+  return [decodeURIComponent(x.slice(0, i)), x.slice(i + 1)];
+});
+
+const $ = id => document.getElementById(id);
+$('nick').textContent = me.nick;
+$('bal').textContent = me.stars.toLocaleString('ru-RU');
+$('count').textContent = me.users;
+if (me.admin) $('tab-admin').hidden = false;
+
+const daily = $('daily');
+if (!me.daily) { daily.disabled = true; daily.textContent = 'Бонус уже получен — приходи завтра'; }
+
+const list = $('top');
+if (!top.length) list.innerHTML = '<p class="empty">Пока никого. Забери бонус и стань первым.</p>';
+top.forEach(([name, stars], i) => {
+  const r = document.createElement('div'); r.className = 'row' + (name === me.nick ? ' me' : '');
+  const k = document.createElement('div'); k.className = 'rk'; k.textContent = i + 1;
+  const b = document.createElement('b'); b.textContent = name;
+  const s = document.createElement('span'); s.textContent = stars;
+  r.append(k, b, s); list.append(r);
+});
+
+// Вкладки
+document.querySelectorAll('nav button').forEach(btn => btn.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === btn));
+  document.querySelectorAll('.screen').forEach(x => x.classList.toggle('on', x.id === 's-' + btn.dataset.s));
+  tg && tg.HapticFeedback && tg.HapticFeedback.selectionChanged();
+});
+
+function toast(t){ const e = $('toast'); e.textContent = t; e.classList.add('on'); setTimeout(() => e.classList.remove('on'), 2200); }
+// sendData отправляет данные боту и закрывает приложение; бот отвечает и присылает свежую кнопку
+function send(obj){
+  if (!tg || !tg.initData) { toast('Открой приложение из бота'); return; }
+  tg.sendData(JSON.stringify(obj));
+}
+
+daily.onclick = () => send({a: 'daily'});
+
+$('send').onclick = () => {
+  const to = $('to').value.trim(), text = $('text').value.trim();
+  if (!to || !text) return toast('Заполни ник и сообщение');
+  send({a: 'msg', to, text});
+};
+
+// Админка
+const act = $('act');
+function syncAdmin(){
+  const v = act.value;
+  $('f-nick').hidden = v === 'broadcast';
+  $('f-amt').hidden = v !== 'give';
+  $('f-txt').hidden = v !== 'broadcast';
+}
+act.onchange = syncAdmin; syncAdmin();
+$('a-go').onclick = () => {
+  const v = act.value;
+  if (v === 'broadcast') {
+    const text = $('a-txt').value.trim(); if (!text) return toast('Введи текст');
+    return send({a: 'broadcast', text});
+  }
+  const nick = $('a-nick').value.trim(); if (!nick) return toast('Введи ник');
+  if (v === 'give') {
+    const amount = parseInt($('a-amt').value, 10); if (isNaN(amount)) return toast('Введи число звёзд');
+    return send({a: 'give', nick, amount});
+  }
+  send({a: v, nick});
+};
+</script>
+</body>
+</html>
